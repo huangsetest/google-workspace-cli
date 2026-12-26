@@ -1,10 +1,10 @@
 ---
-name: google-workspace-cli
-description: 用本地 CLI 直连 Google Workspace 四个服务（Gmail / Drive / Calendar / Tasks），不装任何 MCP、不起常驻进程。一次 OAuth 授权拿全套 scope，之后靠 refresh_token 长期续期。当需要读发邮件、列传下 Drive 文件、看建 Calendar 事件、读写 Google Tasks，或需要在国内网络环境下访问这些服务时使用。
+name: Google Task Drive Calendar Setup
+description: 用本地 CLI 直连 Google Workspace 四个服务（Tasks / Drive / Calendar / Gmail），不装任何 MCP、不起常驻进程。一次 OAuth 授权拿全套 scope，之后靠 refresh_token 长期续期。当需要读写 Google Tasks 任务、列传下 Drive 文件、看建 Calendar 事件、读发 Gmail 邮件，或需要在国内网络环境下访问这些服务时使用。
 agent_created: true
 ---
 
-# Google Workspace CLI（Gmail / Drive / Calendar / Tasks）
+# Google Task Drive Calendar Setup（Tasks / Drive / Calendar / Gmail）
 
 一条命令搞定四个服务，不用装 MCP，不用开 Google Cloud 机器，不产生任何费用。
 
@@ -105,13 +105,13 @@ SCOPES 6
 ## 四、日常使用
 
 ```bash
-# ---- Gmail
-python scripts/gws.py gmail list --max 10
-python scripts/gws.py gmail list --unread
-python scripts/gws.py gmail read <MESSAGE_ID> --body
-python scripts/gws.py gmail search "from:boss has:attachment"
-python scripts/gws.py gmail send --to a@b.com --subject "标题" --body "正文"
-python scripts/gws.py gmail send --to a@b.com --subject "报告" --body "<h1>Hi</h1>" --html --attach ./r.pdf
+# ---- Tasks
+python scripts/gws.py tasks lists
+python scripts/gws.py tasks list --all
+python scripts/gws.py tasks add "买样机" --due 2026-12-28 --notes "音频产品"
+python scripts/gws.py tasks done <TASK_ID>
+python scripts/gws.py tasks delete <TASK_ID>
+python scripts/gws.py tasks clear
 
 # ---- Drive
 python scripts/gws.py drive list --max 20
@@ -129,13 +129,13 @@ python scripts/gws.py cal list --days 14
 python scripts/gws.py cal add "客户会" --start "2026-12-28 14:00" --location 深圳 --attendees x@y.com
 python scripts/gws.py cal delete <EVENT_ID>
 
-# ---- Tasks
-python scripts/gws.py tasks lists
-python scripts/gws.py tasks list --all
-python scripts/gws.py tasks add "买样机" --due 2026-12-28 --notes "音频产品"
-python scripts/gws.py tasks done <TASK_ID>
-python scripts/gws.py tasks delete <TASK_ID>
-python scripts/gws.py tasks clear
+# ---- Gmail
+python scripts/gws.py gmail list --max 10
+python scripts/gws.py gmail list --unread
+python scripts/gws.py gmail read <MESSAGE_ID> --body
+python scripts/gws.py gmail search "from:boss has:attachment"
+python scripts/gws.py gmail send --to a@b.com --subject "标题" --body "正文"
+python scripts/gws.py gmail send --to a@b.com --subject "报告" --body "<h1>Hi</h1>" --html --attach ./r.pdf
 ```
 
 ## 五、踩过的坑（按报错查）
@@ -147,7 +147,7 @@ python scripts/gws.py tasks clear
 | `fetch_token` 在 handler 里卡死 | 在请求处理器内部发 HTTP 请求 = 重入死锁 | 先存 `code` 到局部变量，`handle_request()` 返回后再换 token |
 | 端口 `connect_ex = 10061`，脚本说在跑 | 后台任务的生命周期 = 工具调用生命周期，socket 被回收 | 用**前台窗口**跑（`.bat` 双击）或拉长 `--timeout` 到 600s |
 | `WinError 10060` 连 `*.googleapis.com` | `httplib2` / `googleapiclient` **不读 `HTTPS_PROXY`** | 全部改用 `requests` + `google.auth.transport.requests` |
-| `403 ... API has not been used in project` | 项目只开了 Gmail，没开 Drive/Calendar/Tasks | `gcloud services enable <api>.googleapis.com` |
+| `403 ... API has not been used in project` | 项目只开了 Gmail，没开 Drive/Calendar/Tasks | `gcloud services enable <api>.googleapis.com`，启用后**等约 20s** 再试 |
 | `redirect_uri_mismatch` | client 建成了 **Web 应用**类型 | 重建，选**桌面应用**（`installed`） |
 | `invalid_scope` | scope 拼错，或该 API 未启用 | 核对 scope 字符串 + 启用 API |
 | `access_denied` | 在授权页点了 Cancel，或测试账号没加白名单 | OAuth 同意屏幕 → 测试用户里加上你的邮箱 |
@@ -159,13 +159,13 @@ python scripts/gws.py tasks clear
 ## 六、目录与文件
 
 ```
-google-workspace-cli/
-├── SKILL.md
+google-workspace-cli/          # 目录名（GitHub 仓库同名）
+├── SKILL.md                   # name: Google Task Drive Calendar Setup
 ├── README.md
 ├── authorize.bat              # Windows 双击授权（前台窗口，进程不被回收）
 ├── scripts/
 │   ├── gws_auth.py            # 一次性授权，四服务 scope
-│   └── gws.py                 # 主 CLI，22 子命令
+│   └── gws.py                 # 主 CLI，21 子命令
 └── .gitignore                 # 排除 token / client_secret
 ```
 
@@ -182,3 +182,13 @@ google-workspace-cli/
 - 上传前扫描：`grep -rniE "ya29\.|1//0|GOCSPX-|refresh_token" .`
 - 撤销授权：https://myaccount.google.com/permissions
 - `readonly` 预设适合共享给别人，避免对方能发信/删文件
+
+## 八、运行环境（Windows 本机特别注意）
+
+WorkBuddy 自带的 `python` 是 **3.13.12，没有 requests**。跑这些脚本必须显式指定：
+
+```
+C:\Users\Administrator\AppData\Local\Programs\Python\Python312\python.exe
+```
+
+（3.12.9，已装 requests 2.33.1 + google-auth 全套）
